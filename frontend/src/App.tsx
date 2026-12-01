@@ -18,6 +18,7 @@ import { MediaGrid } from './components/MediaGrid'
 import { SoundtrackPanel } from './components/Placeholders'
 import { Preview } from './components/Preview'
 import { SettingsPanel } from './components/SettingsPanel'
+import { SummaryPanel } from './components/SummaryPanel'
 import { TimelinePanel } from './components/TimelinePanel'
 import { UploadZone } from './components/UploadZone'
 import './App.css'
@@ -40,7 +41,7 @@ function App() {
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [length, setLength] = useState(30)
   const [editing, setEditing] = useState(false)
-  const [activeTab, setActiveTab] = useState<'edit' | 'outputs'>('edit')
+  const [activeTab, setActiveTab] = useState<'edit' | 'outputs' | 'summary'>('edit')
   const [error, setError] = useState('')
   const [detections, setDetections] = useState<Detection[]>([])
   const [detectionEditor, setDetectionEditor] = useState<{ detection: Detection | null } | null>(null)
@@ -414,6 +415,14 @@ function App() {
         >
           <b>2</b> תוצרים
         </button>
+        <button
+          type="button"
+          className={`tab${activeTab === 'summary' ? ' active' : ''}`}
+          aria-current={activeTab === 'summary' ? 'page' : undefined}
+          onClick={() => setActiveTab('summary')}
+        >
+          <b>3</b> דוח סיכום
+        </button>
       </nav>
 
       <div className="page">
@@ -481,6 +490,8 @@ function App() {
               onChanged={() => project && void api.clips(project.id).then(setClips)}
             />
           </main>
+        ) : activeTab === 'summary' ? (
+          <SummaryPanel projects={projects} />
         ) : (
         <main className="layout">
           <aside className="panel library-panel">

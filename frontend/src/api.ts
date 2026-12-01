@@ -76,6 +76,35 @@ export type DriveItem = {
 
 export type DriveListing = { items: DriveItem[]; next_page_token: string | null }
 
+export type SummaryDetailRow = {
+  species_hebrew: string
+  species_english: string
+  confidence: number
+  media_name: string
+  media_type: string
+  detection_time: string
+  project: string
+  duration: string | null
+}
+
+export type SummaryAggRow = {
+  species_hebrew: string
+  species_english: string
+  project_count: number
+  total_occurrences: number
+  avg_confidence: number
+  min_confidence: number
+  max_confidence: number
+  media_items: number
+  date_range: string
+  project_names: string[]
+}
+
+export type ProjectsSummary = {
+  details: SummaryDetailRow[]
+  summary: SummaryAggRow[]
+}
+
 async function driveJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = ''
@@ -199,6 +228,10 @@ export const api = {
     if (!res.ok) throw new Error(`${res.status}`)
   },
   detectEventsUrl: (projectId: number) => `/api/projects/${projectId}/detect/events`,
+  projectsSummary: (projectIds: number[]) => {
+    const idsStr = projectIds.join(',')
+    return fetch(`/api/projects/summary?project_ids=${idsStr}`).then(json<ProjectsSummary>)
+  },
   autoTimeline: (
     projectId: number,
     body: { media_ids?: number[]; length: number; animals_only: boolean },
