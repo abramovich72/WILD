@@ -49,11 +49,11 @@ export function SummaryPanel({ projects }: { projects: Project[] }) {
   function exportCSV(type: 'details' | 'summary') {
     if (!data) return
 
-    let csv = ''
+    let headers: string[] = []
     let rows: (string | number)[][] = []
 
     if (type === 'details') {
-      csv = 'סוג - עברית,סוג - אנגלית,בטחון,שם קובץ,סוג קובץ,זמן גילוי,פרויקט,משך זמן\n'
+      headers = ['סוג - עברית', 'סוג - אנגלית', 'בטחון', 'שם קובץ', 'סוג קובץ', 'זמן גילוי', 'פרויקט', 'משך זמן']
       rows = data.details.map((row) => [
         row.species_hebrew,
         row.species_english,
@@ -65,8 +65,18 @@ export function SummaryPanel({ projects }: { projects: Project[] }) {
         row.duration || '',
       ])
     } else {
-      csv =
-        'סוג - עברית,סוג - אנגלית,מס פרויקטים,סה"כ מופעים,ממוצע בטחון,בטחון מינימום,בטחון מקסימום,מדיה,טווח תאריכים,פרויקטים\n'
+      headers = [
+        'סוג - עברית',
+        'סוג - אנגלית',
+        'מס פרויקטים',
+        'סה"כ מופעים',
+        'ממוצע בטחון',
+        'בטחון מינימום',
+        'בטחון מקסימום',
+        'מדיה',
+        'טווח תאריכים',
+        'פרויקטים',
+      ]
       rows = data.summary.map((row) => [
         row.species_hebrew,
         row.species_english,
@@ -81,8 +91,12 @@ export function SummaryPanel({ projects }: { projects: Project[] }) {
       ])
     }
 
-    const content = csv + rows.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n')
-    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })
+    // Use semicolon delimiter for Excel/Sheets compatibility in Hebrew locale
+    const headerLine = headers.map((h) => `"${h}"`).join(';')
+    const content =
+      headerLine + '\n' + rows.map((row) => row.map((cell) => `"${cell}"`).join(';')).join('\n')
+
+    const blob = new Blob(['\ufeff' + content], { type: 'text/csv;charset=utf-8;' })
     const link = document.createElement('a')
     const url = URL.createObjectURL(blob)
     link.setAttribute('href', url)
