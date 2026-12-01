@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { api, type Project, type ProjectsSummary } from '../api'
 import './SummaryPanel.css'
 
