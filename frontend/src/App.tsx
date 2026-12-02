@@ -77,9 +77,21 @@ function App() {
   function listen(projectId: number) {
     source.current?.close()
     const es = new EventSource(api.detectEventsUrl(projectId))
+    const previousStatuses = new Map<number, DetectProgress['status']>()
     source.current = es
-    es.onmessage = (e) => {
+    es.onmessage = async (e) => {
       const snap: DetectProgress[] = JSON.parse(e.data)
+      const completed = snap.some(
+        (item) => item.status === 'done' && previousStatuses.get(item.id) !== 'done',
+      )
+      snap.forEach((item) => previousStatuses.set(item.id, item.status))
+      if (completed) {
+        try {
+          setDetections(await api.detections(projectId))
+        } catch {
+          setError('לא ניתן לטעון זיהויים')
+        }
+      }
       setProgress(Object.fromEntries(snap.map((s) => [s.id, s.progress])))
       setItems((list) =>
         list.map((m) => {

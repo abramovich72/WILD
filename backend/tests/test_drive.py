@@ -301,7 +301,52 @@ def test_import_validation(drive, monkeypatch):
     assert drive.post("/api/drive/import", json={"project_id": pid, "items": []}).status_code == 422
     bad = {"project_id": pid, "items": [{"id": "x", "name": "x", "kind": "other"}]}
     assert drive.post("/api/drive/import", json=bad).status_code == 422
+    too_many = {
+        "project_id": pid,
+        "items": [
+            {"id": str(i), "name": f"{i}.jpg", "kind": "image"}
+            for i in range(301)
+        ],
+    }
+    assert drive.post("/api/drive/import", json=too_many).status_code == 422
     assert drive.get("/api/drive/imports/nope").status_code == 404
+
+
+def test_import_folder_over_300_files_fails_without_importing(drive, monkeypatch):
+    sign_in(monkeypatch)
+    monkeypatch.setattr(gdrive, "status", lambda: {"connected": True})
+    monkeypatch.setattr(
+        gdrive,
+        "list_items",
+        lambda *_args, **_kwargs: {
+            "items": [
+                {"id": str(i), "name": f"{i}.jpg", "kind": "image"}
+                for i in range(301)
+            ],
+            "next_page_token": None,
+        },
+    )
+    monkeypatch.setattr(
+        gdrive,
+        "download",
+        lambda *_args, **_kwargs: pytest.fail("oversized import must not download files"),
+    )
+    pid = drive.post("/api/projects", json={"name": "p"}).json()["id"]
+    response = drive.post(
+        "/api/drive/import",
+        json={
+            "project_id": pid,
+            "recursive": True,
+            "items": [{"id": "folder", "name": "folder", "kind": "folder"}],
+        },
+    )
+
+    job = _wait(drive, response.json()["id"])
+
+    assert job["status"] == "failed"
+    assert job["done"] == 0
+    assert "יותר מ-300 קבצים" in job["errors"][0]["error"]
+    assert drive.get(f"/api/projects/{pid}/media").json() == []
 
 
 def test_only_one_import_runs_and_active_import_can_be_cancelled(drive, monkeypatch):

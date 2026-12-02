@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from ..config import settings
@@ -91,7 +91,7 @@ class ImportItem(BaseModel):
 
 class ImportIn(BaseModel):
     project_id: int
-    items: list[ImportItem]
+    items: list[ImportItem] = Field(max_length=drive_import.MAX_IMPORT_FILES)
     recursive: bool = False
 
 

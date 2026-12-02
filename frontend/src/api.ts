@@ -264,6 +264,7 @@ export const api = {
 }
 
 export const MAX_UPLOAD_BYTES = 50_000_000
+export const MAX_FILES_PER_UPLOAD = 300
 
 const CHUNK = 8 * 1024 * 1024
 

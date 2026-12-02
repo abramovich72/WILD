@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { MAX_UPLOAD_BYTES, type MediaItem, uploadFile } from '../api'
+import { MAX_FILES_PER_UPLOAD, MAX_UPLOAD_BYTES, type MediaItem, uploadFile } from '../api'
 
 type Job = { name: string; progress: number; error?: string }
 
@@ -15,6 +15,7 @@ export function UploadZone({ projectId, onUploaded }: Props) {
   const [uploadSummary, setUploadSummary] = useState<{ total: number; uploaded: number } | null>(
     null,
   )
+  const [fileLimitError, setFileLimitError] = useState('')
   const [dragging, setDragging] = useState(false)
 
   const patch = (key: string, job: Partial<Job>) =>
@@ -23,6 +24,11 @@ export function UploadZone({ projectId, onUploaded }: Props) {
   async function handle(files: FileList | File[]) {
     const selectedFiles = Array.from(files)
     if (!selectedFiles.length) return
+    setFileLimitError('')
+    if (selectedFiles.length > MAX_FILES_PER_UPLOAD) {
+      setFileLimitError(`אפשר להעלות עד ${MAX_FILES_PER_UPLOAD} קבצים בפעולה.`)
+      return
+    }
 
     const summary = uploadSummaryRef.current
     if (summary.active === 0) {
@@ -76,6 +82,7 @@ export function UploadZone({ projectId, onUploaded }: Props) {
       >
         <strong>גרירת תמונות וסרטונים</strong>
         <span>או לחיצה לבחירת קבצים מהמחשב (עד 50 MB לקובץ)</span>
+        <span>עד {MAX_FILES_PER_UPLOAD} קבצים בכל פעולת העלאה</span>
         <input
           ref={input}
           type="file"
@@ -88,6 +95,7 @@ export function UploadZone({ projectId, onUploaded }: Props) {
           }}
         />
       </div>
+      {fileLimitError && <p className="error small" role="alert">{fileLimitError}</p>}
       {uploadSummary && (
         <p className="upload-summary muted small" role="status" aria-live="polite">
           הועלו {uploadSummary.uploaded} מתוך {uploadSummary.total} קבצים

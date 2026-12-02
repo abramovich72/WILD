@@ -23,6 +23,7 @@ _worker: threading.Thread | None = None
 _worker_lock = threading.Lock()
 _active_job_id: str | None = None
 _MAX_FOLDERS = 2000
+MAX_IMPORT_FILES = 300
 
 
 class ImportAlreadyRunning(Exception):
@@ -129,6 +130,8 @@ def _expand(job: dict) -> list[dict]:
         it, depth = stack.pop(0)
         if it["kind"] != "folder":
             files.append(it)
+            if len(files) > MAX_IMPORT_FILES:
+                return files
             continue
         if depth > 0 and not job["recursive"]:
             continue
@@ -166,6 +169,14 @@ def _run(job: dict) -> None:
     job["status"] = "running"
     _check_cancelled(job)
     files = _expand(job)
+    if len(files) > MAX_IMPORT_FILES:
+        job["status"] = "failed"
+        job["phase"] = f"הייבוא מוגבל ל-{MAX_IMPORT_FILES} קבצים"
+        job["errors"].append({
+            "name": "מגבלת קבצים",
+            "error": f"נמצאו יותר מ-{MAX_IMPORT_FILES} קבצים. לא יובאו קבצים.",
+        })
+        return
     pid = job["project_id"]
     with Session(db.engine) as s:
         have = set(

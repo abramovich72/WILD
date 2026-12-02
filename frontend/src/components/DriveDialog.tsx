@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { drive, type DriveImportJob, type DriveItem, type DriveStatus } from '../api'
+import {
+  drive,
+  MAX_FILES_PER_UPLOAD,
+  type DriveImportJob,
+  type DriveItem,
+  type DriveStatus,
+} from '../api'
 import { formatSize } from '../format'
 
 type Crumb = { id: string; name: string; key?: string | null }
@@ -150,9 +156,24 @@ export function DriveDialog({
   }
 
   function selectAllHere() {
+    const available = items.filter(
+      (it) => it.kind !== 'folder' && !imported.has(it.id) && !selected.has(it.id),
+    )
+    if (available.length > MAX_FILES_PER_UPLOAD - selected.size) {
+      setError(`אפשר לייבא עד ${MAX_FILES_PER_UPLOAD} קבצים בפעולה; חלק מהקבצים לא נבחרו.`)
+    }
     setSelected((s) => {
       const nextSel = new Map(s)
-      for (const it of items) if (it.kind !== 'folder' && !imported.has(it.id)) nextSel.set(it.id, it)
+      for (const it of items) {
+        if (
+          it.kind !== 'folder' &&
+          !imported.has(it.id) &&
+          !nextSel.has(it.id) &&
+          nextSel.size < MAX_FILES_PER_UPLOAD
+        ) {
+          nextSel.set(it.id, it)
+        }
+      }
       return nextSel
     })
   }
@@ -193,12 +214,15 @@ export function DriveDialog({
     }
   }
 
-  const toggle = (it: DriveItem) =>
-    setSelected((s) => {
-      const nextSel = new Map(s)
-      if (!nextSel.delete(it.id)) nextSel.set(it.id, it)
-      return nextSel
-    })
+  const toggle = (it: DriveItem) => {
+    const nextSel = new Map(selected)
+    if (nextSel.has(it.id)) {
+      nextSel.delete(it.id)
+    } else if (nextSel.size < MAX_FILES_PER_UPLOAD) {
+      nextSel.set(it.id, it)
+    }
+    setSelected(nextSel)
+  }
 
   const enter = (it: DriveItem) => go([...path, { id: it.id, name: it.name, key: it.resource_key }])
 
@@ -284,7 +308,12 @@ export function DriveDialog({
                     <input
                       type="checkbox"
                       checked={selected.has(it.id)}
-                      disabled={running || !activeJobLoaded || imported.has(it.id)}
+                      disabled={
+                        running ||
+                        !activeJobLoaded ||
+                        imported.has(it.id) ||
+                        (!selected.has(it.id) && selected.size >= MAX_FILES_PER_UPLOAD)
+                      }
                       onChange={() => toggle(it)}
                     />
                     <span>{ICON[it.kind]}</span>{' '}
@@ -375,6 +404,7 @@ export function DriveDialog({
                 <button className="primary" disabled={running || !activeJobLoaded || selected.size === 0} onClick={() => void startImport()}>
                   ייבוא
                 </button>
+                <span className="muted small">עד {MAX_FILES_PER_UPLOAD} קבצים בכל ייבוא</span>
               </span>
             </div>
           </>

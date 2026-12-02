@@ -26,8 +26,12 @@ export function DetectionsPanel({ detections, items, onOpen, onEdit, onChanged }
     ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b, 'he'),
   )
   const mediaWithDetections = new Set(detections.map((d) => d.media_id))
+  const detectionActive = items.some(
+    (item) => item.detect_status === 'queued' || item.detect_status === 'running',
+  )
   const unidentifiedMedia = items.filter(
-    (item) => item.detect_status === 'done' && !mediaWithDetections.has(item.id),
+    (item) =>
+      !detectionActive && item.detect_status === 'done' && !mediaWithDetections.has(item.id),
   )
   const unidentifiedCount =
     detections.filter((d) => UNIDENTIFIED_SPECIES.has(d.species.trim().toLocaleLowerCase()))

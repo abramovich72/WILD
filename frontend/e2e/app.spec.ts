@@ -14,6 +14,7 @@ type MockState = {
   projects: Project[]
   media: MediaItem[]
   detections: Detection[]
+  detectionsRequests: number
   clips: Clip[]
   uploads: Map<string, Upload>
   uploadInitCount: number
@@ -59,6 +60,7 @@ async function mockApi(
     projects: initialProjects,
     media: initialMedia,
     detections: [],
+    detectionsRequests: 0,
     clips: [],
     uploads: new Map(),
     uploadInitCount: 0,
@@ -110,6 +112,7 @@ async function mockApi(
         state.media.filter((item) => item.project_id === Number(parts[3])),
       )
     } else if (method === 'GET' && /^\/api\/projects\/\d+\/detections$/.test(path)) {
+      state.detectionsRequests += 1
       const projectMediaIds = new Set(
         state.media.filter((item) => item.project_id === Number(parts[3])).map((item) => item.id),
       )
@@ -400,14 +403,32 @@ test('rejects a file over 50 MB without starting an upload', async ({ page }) =>
   expect(state.uploadInitCount).toBe(0)
 })
 
+test('rejects more than 300 files in one upload action', async ({ page }) => {
+  const state = await mockApi(page)
+  await openApp(page)
+
+  await expect(page.getByText('עד 300 קבצים בכל פעולת העלאה')).toBeVisible()
+  await page.locator('input[type="file"]').setInputFiles(
+    Array.from({ length: 301 }, (_, index) => ({
+      name: `photo-${index}.jpg`,
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from('image'),
+    })),
+  )
+
+  await expect(page.getByRole('alert')).toHaveText('אפשר להעלות עד 300 קבצים בפעולה.')
+  expect(state.uploadInitCount).toBe(0)
+})
+
 test('runs detection and opens the matching media from a result', async ({ page }) => {
-  await mockApi(page, [mediaItem(1, 'field-photo.jpg', 'image')])
+  const state = await mockApi(page, [mediaItem(1, 'field-photo.jpg', 'image')])
   await openApp(page)
 
   await page.getByRole('button', { name: 'זהה חיות (1)' }).click()
   const result = page.locator('.det-main')
   await expect(result).toContainText('שועל מצוי')
   await expect(result).toContainText('field-photo.jpg')
+  expect(state.detectionsRequests).toBeGreaterThan(2)
   await result.click()
   await expect(page.locator('.preview .meta strong')).toHaveText('field-photo.jpg')
 })
@@ -500,6 +521,35 @@ test('lists completed media with no detections under unidentified', async ({ pag
   await expect(page.getByRole('button', { name: 'עריכת זיהוי' })).toHaveCount(0)
   await result.click()
   await expect(page.locator('.preview .meta strong')).toHaveText('no-detection.jpg')
+})
+
+test('does not list completed media as unidentified while detection is still active', async ({
+  page,
+}) => {
+  const state = await mockApi(page, [
+    mediaItem(1, 'no-detection.jpg', 'image', 'done'),
+    mediaItem(2, 'still-scanning.jpg', 'image', 'running'),
+  ])
+  state.detections = [
+    {
+      id: 1,
+      media_id: 2,
+      species: 'fox',
+      display: 'שועל מצוי',
+      confidence: 0.94,
+      source: 'speciesnet',
+      start_time: null,
+      end_time: null,
+      box_x: 0.2,
+      box_y: 0.2,
+      box_w: 0.4,
+      box_h: 0.4,
+      corrected: false,
+    },
+  ]
+  await openApp(page)
+
+  await expect(page.getByRole('button', { name: 'לא זוהו · 0' })).toBeVisible()
 })
 
 test('creates and edits a manual detection with custom species and video times', async ({
